@@ -73,29 +73,29 @@ if [ "$head_version" != "$base_version" ]; then
   exit 0
 fi
 
-# What cannot reach a user: the negations package.json already declares, read
-# from the file so the two cannot disagree, plus CI configuration, which npm
-# never packs and which no `files` entry would ever name.
-# (a while-read loop, not mapfile: bash 3.2 is still what a macOS laptop runs)
-excluded=()
-while IFS= read -r e; do
-  [ -n "$e" ] && excluded+=("$e")
-done < <(node -e '
-  const f = require("./package.json").files || [];
-  for (const e of f) if (e.startsWith("!")) console.log(e.slice(1));
-')
-excluded+=(".github/")
-
-reaches_a_user() {
-  local path="$1"
-  case "$path" in */__pycache__/*) return 1;; esac
-  for e in "${excluded[@]}"; do
-    case "$e" in
-      */) [ "${path##"$e"}" != "$path" ] && return 1 ;;
-       *) [ "$path" = "$e" ] && return 1 ;;
-    esac
-  done
-  return 0
+# What reaches a user is what npm packs: package.json's `files` allowlist, minus
+# its negations, plus package.json itself (its description is the registry page).
+# Read from the file so the two cannot disagree. Anything the allowlist does not
+# name (tests/, CI configuration, scratch docs) is never packed and needs no bump.
+reaches_a_user_filter() {
+  node -e '
+    const files = require("./package.json").files || [];
+    const rx = (e) => {
+      const dir = e.endsWith("/"), body = dir ? e.slice(0, -1) : e;
+      const src = body.split(/(\*\*\/|\*\*|\*)/).map((t) =>
+        t === "**/" ? "(?:.*/)?" : t === "**" ? ".*" : t === "*" ? "[^/]*" : t.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join("");
+      // a name without a trailing slash may be a file or a directory, as npm reads it
+      return new RegExp("^" + src + (dir ? "/" : "(?:$|/)"));
+    };
+    const keep = files.filter((e) => !e.startsWith("!")).map(rx);
+    const drop = files.filter((e) => e.startsWith("!")).map((e) => rx(e.slice(1)));
+    const lines = require("fs").readFileSync(0, "utf8").split("\n").filter(Boolean);
+    const packed = (p) => keep.some((r) => r.test(p)) && !drop.some((r) => r.test(p));
+    // npm also packs the README, LICENSE and CHANGELOG beside every package.json it packs
+    const beside = (p) => { const m = p.match(/^(.*\/)?(?:README|LICEN[CS]E|CHANGELOG)[^/]*$/i);
+      return m !== null && packed((m[1] || "") + "package.json"); };
+    for (const p of lines) if (p === "package.json" || packed(p) || beside(p)) console.log(p);
+  '
 }
 
 # The base's version has not been released yet: nothing has shipped under it, so
@@ -108,9 +108,8 @@ fi
 
 shipped=()
 while IFS= read -r p; do
-  [ -n "$p" ] || continue
-  reaches_a_user "$p" && shipped+=("$p")
-done < <(git diff --name-only "$base"...HEAD)
+  [ -n "$p" ] && shipped+=("$p")
+done < <(git diff --name-only "$base"...HEAD | reaches_a_user_filter)
 
 if [ ${#shipped[@]} -eq 0 ]; then
   echo "version $head_version unchanged; nothing in this change reaches a published artefact"
@@ -127,7 +126,7 @@ npm will not republish a version, so none of the above can be delivered under
 the `files` allowlist and `description` is the registry page, so both reach users
 and both want a patch bump — nothing larger.
 
-If this change genuinely reaches nobody, it belongs under one of the paths
-package.json already excludes, and the gate will say so on its own.
+If this change genuinely reaches nobody, it belongs outside package.json's
+`files` allowlist (or under one of its negations), and the gate will say so on its own.
 WHY
 exit 1
