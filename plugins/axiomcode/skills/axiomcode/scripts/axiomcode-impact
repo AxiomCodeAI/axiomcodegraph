@@ -2013,11 +2013,13 @@ class Impact:
         W('keyed_literal', graph_sql.keyed_literals(g.q, self.code, self.at, {v for _t, _k, v in disc}))
         holder = graph_sql.typeref_holder(self.at, aspans, mods)
         if g.has('type_refs'):
+            attrs = graph_sql.attribute_classes(g.q)
             for r in g.q("SELECT name, file, line, context FROM type_refs"):
+                n = graph_sql.typeref_name(r['name'], r['context'], attrs)
                 if r['line'] and r['line'] > 0:
                     c = holder(r['file'], r['line'])
-                    if c: trs.append((c, r['name'], r['context'], r['file'], r['line']))
-                else: trf.add((r['file'], r['name'], r['context']))
+                    if c: trs.append((c, n, r['context'], r['file'], r['line']))
+                else: trf.add((r['file'], n, r['context']))
         W('typeref', trs); W('typeref_file', sorted(trf))
         # a signature position the engine RESOLVED to a type (#1422): Java writes no line into type_refs, so typeref above
         # holds none of its parameter / return uses, and the textuse grep then called each one `text`
