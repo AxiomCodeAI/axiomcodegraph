@@ -172,7 +172,7 @@ TIMEOUT = float(os.environ.get('AXIOMCODE_MCP_TIMEOUT') or 900)
 SEEN = set()
 # the flags whose next argument is their value, as the dispatcher skips them when it looks for the repository
 VALUED = {'--in', '--from', '--budget', '--seeds', '--depth', '--limit', '--tests-in', '--kind', '--range', '--old',
-          '--new', '--file', '--page', '--page-budget', '--out', '--direction', '--continue', '--branch'}
+          '--new', '--file', '--page', '--page-budget', '--out', '--direction'}
 def orphaned(root=None):
     """ax_orphan.orphaned for the install this server runs now (plugin_root): '' while it is current. An install whose
     scripts are gone cannot be imported, so that is said here"""
@@ -271,7 +271,7 @@ def run(args, cwd=None, timeout=None):
 # and only the tools' own parameters count as a `name=` to set, never an HTML attribute (`style="…"`, `class="…"`).
 _CLI_OPTIONS = ('json|tests|tests-only|tests-in|why|unknown|depends|in|limit|depth|page|page-budget|budget|kind|top|warm|from-text|delete|'
                 'help|fresh|no-refresh|every|all|grep|grep-limit|paths|from|seeds|source|lang|language|languages|src|library|exclude-tests|'
-                'debug|range|selftest|version|exact|evidence|no-evidence|verbs|alongside|drop|slug|direction|continue|branch')
+                'debug|range|selftest|version|exact|evidence|no-evidence|verbs|alongside|drop|slug|direction')
 _OPTION = re.compile(r"(?<![\w(-])--(?:" + _CLI_OPTIONS + r")(?![\w-])(?!\s*:)|\b(?:task|source|name|start|end)=(?:True|False|N\b|<|\d|\"|')")
 def plain(text):
     out = []; code = False
@@ -344,13 +344,6 @@ def context(task: str, source: bool = False, start_symbol: str = '', direction: 
                   + (['--direction', direction] if direction.strip() else [])
                   + (['--depth', str(max_depth)] if max_depth else [])
                   + (['--page-budget', str(token_budget)] if token_budget else []) + [os.getcwd()])
-
-@srv.tool()
-def expand_context(continuation_id: str, branch: str = '') -> str:
-    """Continue a context answer that stopped early: continuation_id as the answer gives it, and branch (optional)
-    one of the branches it lists as remaining. Not implemented yet: every call is refused."""
-    # until the CLI implements --continue, refused here in the tool's own words (its refusal names the flag)
-    raise ToolError("expand_context is not implemented yet: call context again with the task instead")
 
 @srv.tool()
 def impact(name: str = '') -> str:

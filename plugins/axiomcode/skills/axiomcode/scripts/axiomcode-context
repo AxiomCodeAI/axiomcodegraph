@@ -1537,11 +1537,11 @@ def print_flow(g, roots, steps, gaps, chosen, show_source=False, marks=None, dep
 
 
 RESULT = {'task': None, 'repo': None, 'scope': None, 'scope_offered': None, 'terms': [],
-          'entry_points': [], 'files': [], 'flow': [],
-          # the file walk's own account of where it stopped (neighbourhood). A field still None is not computed yet
-          # (unknown), never an empty list that would read as "nothing omitted"
-          'depth_reached': None, 'stop_reason': None, 'branches_remaining': None, 'continuation_id': None,
-          'unresolved': None, 'omitted': None}
+          'entry_points': [], 'files': [], 'flow': []}
+# the file walk's own account of where it stopped (neighbourhood), in the answer only when --direction or --depth bounds
+# the walk, so an answer without them stays dev's byte for byte. A field still None is not computed yet (unknown), never
+# an empty list that would read as "nothing omitted"
+WALK_FIELDS = {'depth_reached': None, 'stop_reason': None, 'omitted': None}
 
 
 def main(argv):
@@ -1555,7 +1555,7 @@ def main(argv):
     as_json = False
     explain = None             # None: decided from the task's wording; --explain / --no-explain force it
     starts = []                # --from <name>: where the flow starts, when the caller knows (repeatable)
-    direction = max_depth = continuation = branch = None    # --direction, --depth, --continue, --branch
+    direction = max_depth = None    # --direction, --depth
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -1573,17 +1573,14 @@ def main(argv):
         # the walk's bounds: which way it follows calls, and how many hops (both walks: the files and the flow)
         elif a == '--direction' and i + 1 < len(argv): direction = argv[i + 1]; i += 2
         elif a == '--depth' and i + 1 < len(argv): max_depth = argv[i + 1]; i += 2
-        elif a == '--continue' and i + 1 < len(argv): continuation = argv[i + 1]; i += 2
-        elif a == '--branch' and i + 1 < len(argv): branch = argv[i + 1]; i += 2
         elif a in ('-h', '--help'): print(__doc__); return 0
         else: args.append(a); i += 1
-    if continuation is not None or branch is not None:
-        print("context --continue is not implemented yet: ask context again with the task instead")
-        return 2
     if direction is not None and direction not in DIRECTIONS:
         print(f"--direction must be one of {', '.join(DIRECTIONS)}, not {direction!r}"); return 2
     if max_depth is not None and not (max_depth.isdigit() and int(max_depth) >= 1):
         print(f"--depth must be a whole number, 1 or more, not {max_depth!r}"); return 2
+    bounded = direction is not None or max_depth is not None
+    if bounded: RESULT.update(WALK_FIELDS)
     direction = direction or DEFAULT_DIRECTION
     files_depth = int(max_depth) if max_depth else NEIGHBOURHOOD_DEPTH
     flow_depth = int(max_depth) if max_depth else FLOW_DEPTH
@@ -1864,7 +1861,7 @@ def main(argv):
 
     walk = {}
     depth = neighbourhood(g, [s for s, _t, _sc in seeds], cap=files_depth, direction=direction, report=walk)
-    RESULT.update(walk)
+    if bounded: RESULT.update(walk)
     # A file can match the task by NAME and be reachable by no call at all — an enum of flags, a constants
     # module, a config surface. Those have no callers by construction, so a list built only from the call
     # closure drops them however well they match: on one task the file was literally named for the word the
@@ -1910,8 +1907,9 @@ def main(argv):
     listed = [x for x in order if not TESTY.search(x[0])]
     shown, foot = budgeted(listed, budget, "file")
     # what the budget cut, by name: the walk reached these and the answer does not list them
-    RESULT['omitted'] = [f for f, _v in listed[len(shown):]]
-    if RESULT['omitted']: RESULT['stop_reason'] = 'budget_limit'
+    if bounded:
+        RESULT['omitted'] = [f for f, _v in listed[len(shown):]]
+        if RESULT['omitted']: RESULT['stop_reason'] = 'budget_limit'
     if budget > 0:
         print(f"\nwhere the work is ({len(files)} file(s) within {files_depth} hops of those entry points; "
               f"nearest first, then by how much of the task each matches):")
@@ -2044,7 +2042,7 @@ QUOTED = re.compile(r'"([^"\n]{4,120})"|(?<![\w])\'([^\'\n]{4,120})\'(?![\w])|`(
 
 
 def quoted_text(argv):
-    skip = {'--budget', '--seeds', '--in', '--from', '--page', '--page-budget', '--direction', '--depth', '--continue', '--branch'}
+    skip = {'--budget', '--seeds', '--in', '--from', '--page', '--page-budget', '--direction', '--depth'}
     pos, i = [], 0
     while i < len(argv):
         if argv[i] in skip: i += 2; continue

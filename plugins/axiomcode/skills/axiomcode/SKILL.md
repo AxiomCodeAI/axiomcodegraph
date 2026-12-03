@@ -103,7 +103,6 @@ Optional bounds on the walk: `start_symbol` starts the flow at that declaration 
 answer's size. `direction` is which way the walk follows calls — `callers` (who calls it, for what a change
 breaks), `callees` (what it calls, for how it works) or `both`, the default; the flow is told only when the walk goes
 to callees. `max_depth` is how many calls away it goes (by default 3 for the files, 4 for the flow).
-`expand_context(continuation_id, branch)` will continue an answer that stopped early; it is not implemented yet.
 
 ## index
 
