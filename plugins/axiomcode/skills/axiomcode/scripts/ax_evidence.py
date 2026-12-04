@@ -479,22 +479,6 @@ def path_doc(doc, repo):
     return doc
 
 
-def context_doc(doc, repo):
-    src = Source(repo)
-    flow = doc.get('flow', [])
-    parent = {}
-    stack = []
-    for s in flow:
-        while stack and stack[-1].get('depth', 0) >= s.get('depth', 0): stack.pop()
-        if stack and s.get('called_at_line'):
-            s['call_at'] = f"{split_at(stack[-1].get('at'))[0]}:{s['called_at_line']}"
-        stack.append(s)
-    rows = [s for s in flow if s.get('call_at') and not s.get('repeat_of')]
-    _more(doc, attach(rows, src, lambda s: simple(s.get('name'))))
-    for s in flow: s.pop('call_at', None)
-    return doc
-
-
 def tests_doc(doc, repo):
     """a test reached through a non-exact hop: the line in the test's body that starts the route, and what decides it"""
     src = Source(repo)
@@ -524,7 +508,7 @@ def _more(doc, n):
 def annotate(verb, doc, repo, **kw):
     """the one entry point for a --json document, and every other language's inside it"""
     if not on() or not isinstance(doc, dict): return doc
-    f = {'impact': impact_doc, 'path': path_doc, 'context': context_doc, 'test-impact': tests_doc, 'tests': tests_doc}.get(verb)
+    f = {'impact': impact_doc, 'path': path_doc, 'test-impact': tests_doc, 'tests': tests_doc}.get(verb)
     if f: f(doc, repo, **kw) if verb == 'impact' else f(doc, repo)
     return doc
 

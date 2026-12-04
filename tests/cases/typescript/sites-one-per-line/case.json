@@ -14,8 +14,4 @@
   {"why": "path --grep: each hop at its call line, caller → callee",
    "run": ["path", "receipt", "total", "--grep"],
    "want": ["src/cart.ts:8: return 'paid ' + String(checkout(items));  [resolved · hop 1/2 receipt → checkout]",
-            "src/cart.ts:4: return total(items);  [resolved · hop 2/2 checkout → total]"]},
-  {"why": "context --grep: the declarations the task lands on",
-   "run": ["context", "the total of a checkout", "--grep"],
-   "want": ["src/pricing.ts:1: export function total(items: number[]): number {  [entry · matches 'total']"],
-   "avoid": ["where this task's words land"]}]}
+            "src/cart.ts:4: return total(items);  [resolved · hop 2/2 checkout → total]"]}]}

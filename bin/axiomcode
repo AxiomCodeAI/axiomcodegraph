@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
 # axiomcode — ask a repository's call graph. `axiomcode --help` prints the dispatcher's help
-# (plugins/axiomcode/skills/axiomcode/scripts/axiomcode): index, context, impact, path and tests.
+# (plugins/axiomcode/skills/axiomcode/scripts/axiomcode): index, impact, path and tests.
 # ─────────────────────────────────────────────────────────────────────────────
 # INTERNAL COMMANDS, not advertised: the build, the engine suites and the MCP server, which
 # the dispatcher, the test suites and the agent manifests call.
@@ -97,7 +97,7 @@ ROOT="$d"
 PARSER="${AXIOM_PARSER:-$ROOT/parser/dist/index.js}"
 # ─────────────────────────────────────────────────────────────────────────────
 # THE QUERY VERBS. Building a graph is the means; asking it something is the point, and until now
-# only the means was on $PATH. `path`, `impact`, `test-impact`, `context`, `changed`, `graph` and
+# only the means was on $PATH. `path`, `impact`, `test-impact`, `changed`, `graph` and
 # `index` are implemented, tested and shipped in this package under plugins/axiomcode/skills/, and
 # were reachable only from the agent plugin. Worse, this dispatcher's last case is `*) cmd=all`, so
 # `axiomcode path A B` was silently taken for a BUILD of a directory called `path`.
@@ -110,7 +110,7 @@ QUERY="$ROOT/plugins/axiomcode/skills/axiomcode/scripts/axiomcode"
 # surface advertises `tests`; `test` is internal.
 # THE LIST IS THE SUPPORTED SURFACE: the `#   axiomcode <verb>` lines of the frontend's own leading help (what its
 # `--verbs` prints), so the two entry points cannot drift -- read here, in this shell, instead of by a second bash.
-# The frontend still dispatches internal verbs (context, changed, test-impact) for the hooks and the suites, which
+# The frontend still dispatches internal verbs (changed, test-impact) for the hooks and the suites, which
 # call it directly; this command refuses them, so the installed surface is only what the help teaches.
 QVERBS=()
 load_verbs(){
@@ -155,6 +155,7 @@ case "$cmd" in
   # the installed command is a front door: a query asked here with no flags answers as places with their code
   *) if is_query_verb "$cmd"; then shift; export AXIOMCODE_FRONT=1; exec bash "$QUERY" "$cmd" "$@"; fi ;;
 esac
+[ "$cmd" = context ] && exec bash "$QUERY" context
 # A NAME THAT IS NOT A VERB AND NOT A DIRECTORY IS A TYPO, NOT A BUILD. `*) cmd=all` is convenient
 # for `axiomcode ./src out/` and wrong for everything else: a misspelled verb used to be parsed as a
 # source tree and fail with advice about building the parser.

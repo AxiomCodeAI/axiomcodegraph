@@ -84,7 +84,6 @@ def main():
             ('impact answers', ax + ['impact', 'Rates.rate', repo], 'Quote.total', True),
             ('impact --json answers', ax + ['impact', 'Rates.rate', repo, '--json'], '"Quote.total', True),
             ('path answers', ax + ['path', 'Quote.total', 'Rates.rate', repo], 'reached', True),
-            ('context answers', ax + ['context', 'rate', repo], 'rate', True),
             ('a refusal keeps its non-zero status', ax + ['impact', 'NoSuchName.nowhere', repo], 'NoSuchName', False),
             ('ax_langs.py with one graph answers', [sys.executable, os.path.join(SCRIPTS, 'ax_langs.py'), repo, 'axiomcode-impact', 'Rates.rate', repo], 'Quote.total', True),
         ]

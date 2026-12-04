@@ -76,19 +76,6 @@
    "want": [
     "\"changed\""
    ]
-  },
-  {
-   "why": "--json always parses: context on a task the graph holds nothing for",
-   "run": [
-    "context",
-    "zzqq nothing",
-    "--json"
-   ],
-   "stdout_json": true,
-   "expect_error": true,
-   "want": [
-    "\"task\""
-   ]
   }
  ]
 }

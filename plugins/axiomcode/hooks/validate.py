@@ -27,7 +27,7 @@ def hook(script, event, tool, inp, cwd, session='validate', extra=None):
     if extra: ev.update(extra)
     r = subprocess.run([sys.executable, os.path.join(HERE, script)], input=json.dumps(ev), capture_output=True, text=True, timeout=60)
     # a UserPromptSubmit hook writes its context to STDOUT as plain text; the tool hooks wrap theirs in JSON. Falling
-    # back to the raw text rather than to '' is what lets the orientation block be checked at all — read as JSON it
+    # back to the raw text rather than to '' is what lets a prompt-time block be checked at all — read as JSON it
     # is simply empty, and an empty block passes every assertion by saying nothing.
     try: return json.loads(r.stdout)['hookSpecificOutput']['additionalContext']
     except Exception: return (r.stdout or '').strip()
@@ -302,37 +302,6 @@ def main(argv):
             blk = hook('changes.py', 'PreToolUse', 'Edit', {'file_path': fp, 'old_string': ln, 'new_string': new_ln}, V_.repo, session='vf')
             V_.fact(bool(blk), f"PreToolUse: no block for a field-type edit of {f_['display']}")
             if blk: V_.check_change(blk, f_['file'], '\n'.join(L), '\n'.join(L).replace(ln, new_ln, 1))
-    # ── the orientation block: the one hook surface nothing checked ──────────────────────────────────────────
-    # orient.py fires on the FIRST PROMPT of a session and states where the task's own words land — "app <- order,
-    # line, discount". Every part of that is checkable (the path is a directory the graph has declarations under,
-    # and each word it carries occurs in a declaration's name there), and none of it was checked, on a block that
-    # is in every agent's context before it opens a single file. Its once-per-session contract is checkable too.
-    names = [r['name'] for r in V_.q("SELECT DISTINCT name FROM symbols WHERE method_id IS NOT NULL AND name NOT LIKE '<%' AND length(name) > 5 LIMIT 300")]
-    words = []
-    for n in names:                                                   # the graph's own words, not invented ones
-        for w in re.findall(r'[a-z]{5,}', re.sub(r'([a-z])([A-Z])', r'\1 \2', n).lower()):
-            if w not in words: words.append(w)
-        if len(words) >= 3: break
-    if len(words) >= 2:
-        stamp = os.path.join(V_.repo, '.axiomcode', '.oriented')
-        try: os.remove(stamp)
-        except OSError: pass
-        prompt = f"the {words[0]} is wrong when the {words[1]} is set, please look at it"
-        blk = hook('orient.py', 'UserPromptSubmit', '', {}, V_.repo, session='orient', extra={'prompt': prompt})
-        for ln in (blk or '').splitlines():
-            m = re.match(r"\s+([\w./-]+)\s+<- (.+)$", ln)
-            if not m: continue
-            path, terms = m.group(1), [t.strip() for t in m.group(2).split(',') if t.strip()]
-            under = [r['name'] for r in V_.q("SELECT name FROM symbols WHERE file LIKE ? AND name IS NOT NULL", path.rstrip('/') + '/%')]
-            V_.fact(bool(under), f"orient: {path} has no declaration in the graph")
-            for t in terms:
-                V_.fact(any(t.lower() in (n or '').lower() for n in under),
-                        f"orient: {path} <- {t!r}, but no declaration under it has that in its name")
-        if blk:
-            again = hook('orient.py', 'UserPromptSubmit', '', {}, V_.repo, session='orient', extra={'prompt': prompt})
-            V_.fact(not again, "orient: a second prompt in the same session was oriented again (it is once per session)")
-        try: os.remove(stamp)
-        except OSError: pass
 
     print(f"{V_.checked} facts checked, {len(V_.wrong)} wrong")
     for w in V_.wrong[:40]: print("  ✗ " + w)

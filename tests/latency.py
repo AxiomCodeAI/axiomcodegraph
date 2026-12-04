@@ -315,7 +315,7 @@ def timeout_checks():
     try:
         # the words come as the server's own ToolError, which the client marks isError; a bare exception would lose them,
         # and a plain return would pass the failure off as an answer
-        try: out = m.run(['context', 'anything', work], timeout=0.01); raised = 'returned as an answer'
+        try: out = m.run(['impact', 'anything', work], timeout=0.01); raised = 'returned as an answer'
         except m.ToolError as e: out, raised = str(e), ''
         except Exception as e: out, raised = '', repr(e)
         check("timeout: an MCP call past the server's timeout fails in words that say so, as a tool error",

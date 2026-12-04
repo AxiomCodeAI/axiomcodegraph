@@ -15,7 +15,7 @@ INTERNAL, with the reason written down, and must appear on none of those surface
 that is in neither list fails, so exposing one is a decision rather than an accident (#1034).
 
 The agent-facing docs (both copies of SKILL.md, AGENTS.md, the Cursor rule, and the README's CLI section) name no old
-MCP tool (`axiomcode_context` …) and no flag other than index's setup flags and context's --source.
+MCP tool (`axiomcode_context` …) and no flag other than index's setup flags.
 
     python3 tests/surfaces.py
 """
@@ -29,7 +29,7 @@ SKILL = os.path.join(PLUG, 'skills', 'axiomcode', 'SKILL.md')
 MCP = os.path.join(PLUG, 'mcp', 'server.py')
 CLI = os.path.join(ROOT, 'bin', 'axiomcode')     # the command an install puts on $PATH
 
-PUBLIC = ['index', 'impact', 'path', 'tests', 'context', 'link', 'unresolved', 'report', 'graph']
+PUBLIC = ['index', 'impact', 'path', 'tests', 'link', 'unresolved', 'report', 'graph']
 NO_MCP = {'index': 'setup, not a question: the first query through the MCP server builds the graph itself',
           'report': 'a page for the user, not a question for the agent: the end-of-turn receipt already reaches both',
           'graph': 'a page for the user to look at, not an answer for the agent'}
@@ -40,8 +40,8 @@ INTERNAL = {
     'test-impact': 'what tests runs; its flags (--range, --staged, --why, …) serve scripts and the suites',
 }
 OLD_TOOLS = re.compile(r'\baxiomcode_(context|impact|path|changed|test_impact|graph|index|diff)\b')
-# the flags the surface may teach: index's setup flags, and context's one option (the flow with each step's code)
-INDEX_FLAGS = {'--lang', '--src', '--library', '--source'}
+# the flags the surface may teach: index's setup flags
+INDEX_FLAGS = {'--lang', '--src', '--library'}
 
 
 def dispatched():

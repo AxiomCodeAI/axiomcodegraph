@@ -33,7 +33,7 @@ import fcntl, json, os, shutil, signal, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AX = os.path.join(ROOT, 'bin', 'axiomcode')
-# internal verbs (context, changed, test-impact) left the installed command's surface: ask the dispatcher
+# internal verbs (changed, test-impact) left the installed command's surface: ask the dispatcher
 DISP = os.path.join(ROOT, 'plugins', 'axiomcode', 'skills', 'axiomcode', 'scripts', 'axiomcode')
 FRESH = os.path.join(ROOT, 'plugins', 'axiomcode', 'skills', 'axiomcode', 'scripts', 'ax_fresh.py')
 BUILD = os.path.join(ROOT, 'plugins', 'axiomcode', 'skills', 'axiomcode', 'scripts', 'axiomcode-build')
@@ -173,26 +173,10 @@ def main(argv):
         # a scope only another language's graph holds is honoured, not refused because the main graph lacks it. The
         # scope is a real directory and comes after the repository: the dispatcher once took it for the repository
         # and asked the main graph alone
-        s = sh(repo, DISP, 'context', 'add up a total', '.', '--in', 'tools/pkg', env=quiet)
-        check(s.returncode == 0 and '══ python graph' in s.stdout and 'no indexed file' not in s.stdout,
-              'scope: context --in a directory only the python graph holds answers from that graph', s.stdout + s.stderr)
         s = sh(repo, AX, 'impact', 'add', '.', '--in', 'tools/pkg', env=quiet)
-        check(s.returncode == 0 and 'total' in s.stdout, 'scope: impact --in it too', s.stdout + s.stderr)
+        check(s.returncode == 0 and 'total' in s.stdout, 'scope: impact --in a directory only the python graph holds answers from that graph', s.stdout + s.stderr)
         s = sh(repo, AX, 'path', 'total', 'add', '.', '--in', 'tools/pkg', env=quiet)
         check(s.returncode == 0 and 'verified' in s.stdout, 'scope: and path --in it', s.stdout + s.stderr)
-        s = sh(repo, DISP, 'context', 'compute the area of a shape', '.', '--in', 'src', env=quiet)
-        check(s.returncode == 0 and '══' not in s.stdout and 'src/' in s.stdout,
-              'scope (control): --in the main graph\'s directory answers as the main graph alone', s.stdout + s.stderr)
-        s = sh(repo, DISP, 'context', 'add up a total', '.', '--in', 'tools/nosuch', env=quiet)
-        # a directory no graph holds is a typo, not a question about nothing: answered at the root, said ONCE, never one
-        # refusal menu per language (the scope another graph holds, above, is still answered from that graph)
-        check(s.returncode == 0 and s.stdout.count("no indexed file in any graph has 'tools/nosuch'") == 1
-              and 'answering at the repository root' in s.stdout and 'tools/pkg/calc.py' in s.stdout
-              and 're-run with one of these' not in s.stdout,
-              'scope: a directory no graph holds is answered at the repository root, and said once', s.stdout + s.stderr)
-        s = sh(repo, DISP, 'context', 'compute the area of a shape', '.', '--in', 'tools/pkg', env=quiet)
-        check(s.returncode != 0 and 'none of these words appear under it' in s.stdout and 'no indexed file' not in s.stdout,
-              'scope (control): a scope one graph holds, with nothing under it matching, is refused by that graph alone', s.stdout + s.stderr)
         # #1584: `main` is declared in the typescript graph (src/cli.ts) and twice in the python one. With a scope, only
         # the declaration under it is the target: not the other language's, and not the same language's elsewhere
         s = sh(repo, AX, 'impact', 'main', '.', '--in', 'tools/pkg', env=quiet)
@@ -212,38 +196,6 @@ def main(argv):
         s = sh(repo, AX, 'impact', 'emit', '.', '--in', 'pytools', env=quiet)
         check(s.returncode == 0 and 'lib/pytools/probe.py' in s.stdout and 'tools/gen/make.py' not in s.stdout,
               'scope (control): a scope that names no path of the repository still matches anywhere', s.stdout + s.stderr)
-        s = sh(repo, DISP, 'context', 'emit a value', '.', '--in', 'tools', env=quiet)
-        check(s.returncode == 0 and 'tools/gen/make.py' in s.stdout and 'lib/pytools' not in s.stdout,
-              'scope: context --in tools keeps lib/pytools/ out too', s.stdout + s.stderr)
-        # a directory only the MAIN graph holds, asked from every graph: another language's graph once read it as text
-        # no graph holds, listed its source files as text rows and ended on a next step outside the scope
-        s = sh(repo, DISP, 'context', 'compute the area of a shape and add up a total', '.', '--in', 'src', env=quiet)
-        check(s.returncode == 0 and 'not indexed: src/' not in s.stdout and 'tools/' not in s.stdout and 'src/shape.ts' in s.stdout,
-              'scope: a directory the main graph holds is not text to the other graphs', s.stdout + s.stderr)
-        # a directory no graph holds, named by --in: its text files are listed once, and every next step stays in it
-        s = sh(repo, DISP, 'context', 'which steps add up a total', '.', '--in', 'notes', env=quiet)
-        nexts = [l for l in s.stdout.splitlines() if l.startswith('next:')]
-        check(s.returncode == 0 and s.stdout.count('notes/steps.json') == 1 and nexts and all('notes/' in l for l in nexts),
-              'scope: --in a text-only directory is listed by one graph, and no next step leaves it', s.stdout + s.stderr)
-
-        # ── --from ────────────────────────────────────────────────────────────────────────────────────────────
-        # `main` is declared in the typescript graph and twice in the python one: the flow starts where the task's
-        # words land, and that language comes first
-        f = sh(repo, DISP, 'context', 'how does the calc tool total its numbers', '.', '--from', 'main', env=quiet)
-        first = f.stdout.split('══')[1] if f.stdout.count('══') >= 2 else f.stdout
-        check(f.returncode == 0 and first.strip().startswith('python graph') and 'tools/pkg/cli.py' in f.stdout
-              and 'tools/gen/make.py' not in f.stdout and 'axiomcode-from-landing' not in f.stdout + f.stderr,
-              '--from: a common name starts in the language and the file the task\'s words land in', f.stdout + f.stderr)
-        f = sh(repo, DISP, 'context', 'how does the calc tool total its numbers', '.', '--in', 'tools/gen', '--from', 'main', env=quiet)
-        check(f.returncode == 0 and 'tools/gen/make.py' in f.stdout and 'tools/pkg/cli.py' not in f.stdout,
-              '--from: a scope the caller gives picks the declaration under it', f.stdout + f.stderr)
-        f = sh(repo, DISP, 'context', 'how does the shape area get run', '.', '--from', 'main', env=quiet)
-        first = f.stdout.split('══')[1] if f.stdout.count('══') >= 2 else f.stdout
-        check(f.returncode == 0 and 'src/cli.ts' in f.stdout and not first.strip().startswith('python graph'),
-              '--from (control): a task about the typescript code starts there', f.stdout + f.stderr)
-        f = sh(repo, DISP, 'context', 'how does it work', '.', '--from', 'total', env=quiet)
-        check(f.returncode == 0 and 'tools/pkg/calc.py' in f.stdout and '--from total:' not in f.stdout,
-              '--from (control): a name declared once starts there, with nothing narrowed', f.stdout + f.stderr)
 
         # ── compatible ────────────────────────────────────────────────────────────────────────────────────────
         alone = sh(repo, AX, 'impact', 'onlyInTs', '.', env=dict(quiet, AXIOMCODE_GRAPH=os.path.join(repo, '.axiomcode')))
