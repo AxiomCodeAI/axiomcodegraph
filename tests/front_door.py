@@ -107,7 +107,8 @@ def main():
         check('graph: on the surface, it draws the page and prints its path last', rc == 0 and page.endswith('graph.html')
               and os.path.isfile(page), (out + err)[-400:])
         rc, out, err = cli(repo, 'context', 'how is the invoice total computed')
-        check('context: on the surface, the task in words answers with the flow', rc == 0 and 'pricing.py' in out, (out + err)[:400])
+        check('context: removed in 0.2.5, it says so and names impact and path', rc == 2 and 'removed in 0.2.5' in err
+              and 'impact' in err and 'path' in err, (out + err)[:400])
         rc, out, err = cli(repo, 'impact', 'vat_rate')
         check('impact <name>: its direct caller as a numbered place with its code', rc == 0 and places(out) and 'shop/pricing.py:6' in out
               and 'return net * (1 + vat_rate())' in out, out[:600] + err[-300:])
@@ -130,7 +131,7 @@ def main():
         # ── b. the MCP server ──────────────────────────────────────────────────────────────────────────────────────
         got = mcp(repo, [('path', {'start': 'total', 'end': 'vat_rate'}), ('impact', {'name': 'vat_rate'})])
         tools = {t['name']: list((t.get('inputSchema') or {}).get('properties', {})) for t in got.get(2, {}).get('tools', [])}
-        check('MCP tools/list is exactly context, impact, path, tests, link and unresolved (search is grep\'s)', set(tools) == {'context', 'impact', 'path', 'tests', 'link', 'unresolved'}, tools)
+        check('MCP tools/list is exactly impact, path, tests, link and unresolved (search is grep\'s)', set(tools) == {'impact', 'path', 'tests', 'link', 'unresolved'}, tools)
         check('MCP: every tool takes at most two parameters', bool(tools) and all(len(p) <= 2 for p in tools.values()), tools)
         text = lambda i: ''.join(c.get('text', '') for c in got.get(i, {}).get('content', []))
         check('MCP path answers as numbered places with their code', places(text(3)), text(3)[:600])

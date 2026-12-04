@@ -207,8 +207,7 @@ def next_path(text):
             multi += (' — and a hop no call site makes ([remote] / [framework]): check it at the two ends its note names')
         return (f"next: the chain is verified (every printed hop is an edge in the graph); its {len(sites)} call "
                 f"site(s): {', '.join(sites[:6])}{' …' if len(sites) > 6 else ''}{multi}. For a change, those sites are "
-                "what to check; to explain how it works, read each hop's body — `context \"how does …\" --from <start>` "
-                "prints the whole flow")
+                "what to check; to explain how it works, read each hop's body")
     rows = re.findall(r'^\s+(\d+) hop\(s\)\s+(\S+).*?\s' + LOC, text, re.M)
     if rows:
         near = min(int(h) for h, _, _ in rows)
@@ -272,46 +271,6 @@ def next_path(text):
                 "code may still connect them; read the start's body from those sites on")
     return ''
 
-def next_context(text):
-    # the question named something no graph here holds (#1571): the answer below it is about other code, so the first
-    # step is that file, read directly
-    b = re.search(r'^text files that name these declarations[^\n]*\n\s+(\S+:\d+)\s+names (\S+) \(([^)\n]+)\)', text, re.M)
-    n = re.search(r'^not indexed: (\S+)', text, re.M)
-    if b and 'how it runs —' not in text and (not n or b.group(1).startswith(n.group(1).rstrip('/'))):
-        return (f"next: read {b.group(1)} — the text the question asks about, bound to {b.group(3)} by the name {b.group(2)}; "
-                f"`impact {b.group(3)}` for everything else that depends on it")
-    m = re.search(r'^not indexed: (\S+)', text, re.M)
-    if m and not m.group(1)[0].isdigit():
-        return (f"next: read {m.group(1)} directly (grep inside it) — the graph cannot see it, so the entries above match "
-                "the question's other words, not that file")
-    if m:
-        ex = re.search(r'^not indexed: \d+ [^\n]*?\(e\.g\. ([^,;)\s]+)', text, re.M)
-        return ("next: grep the files named on the first line directly" + (f" (start with {ex.group(1)})" if ex else "")
-                + " — the graph cannot see them, so the entries above match the question's other words in the code it does hold")
-    if 'how it runs —' in text:
-        # an EXPLANATION: the flow is the reading order, and each step's body is the answer — a pointer list that
-        # says "read only these" cut two measured explanations short at the first hops the graph printed
-        locs = list(dict.fromkeys(re.findall(r'^\s+\d+ .*?\s' + LOC + r'\s*$', text, re.M)))
-        gap = ' At every ⚠ the graph lost a call: read that body and follow the unresolved name (`path <name> \'*\'` continues from it).' if '⚠' in text else ''
-        if re.search(r'^\s+\d+ \| ', text, re.M):
-            return ("next: answer from the steps' code shown above, in order; open a file only for a step whose body was cut "
-                    "(`… more line(s)`) or a call the flow could not follow." + gap)
-        return (f"next: read the flow's steps in order — {', '.join(locs[:6])}{' …' if len(locs) > 6 else ''}; read each "
-                "step's BODY, not only the line shown, since the body is the explanation and the flow is only its spine "
-                "(`--source` prints it)." + gap)
-    m = re.search(r'^\s+(?:hop \d+|name only, no call path)\s+(\S+)\s+\(\d+ symbol\(s\)\)[^\n]*\n\s+-> ([^\n]+)', text, re.M)
-    if m:
-        f = m.group(1); syms = [x.strip() for x in m.group(2).split(',') if x.strip()][:2]
-        return (f"next: read {f} first — it holds {' and '.join(syms)}; then `impact <the one you will change>` for what a change "
-                "to it reaches. The other files are ranked context, not a reading list")
-    # --source prints each file's declarations as code (`name  (file:line)` and its lines) instead of the `->` list
-    m = re.search(r'^\s+(?:hop \d+|name only, no call path)\s+(\S+)\s+\(\d+ symbol\(s\)\)[^\n]*\n((?:\s+\S+  \(\S+:\d+\)\n(?:\s+(?:\d+|) \| [^\n]*\n)*)+)',
-                  text, re.M)
-    if not m: return ''
-    syms = re.findall(r'^\s+(\S+)  \(\S+:\d+\)$', m.group(2), re.M)[:2]
-    return (f"next: answer from the code of {m.group(1)} shown first above — {' and '.join(syms)}; then `impact <the one you will "
-            "change>` for what a change to it reaches. The other files are ranked context, not a reading list")
-
 def next_changed(text):
     if re.search(r'^(no change|no git base)', text, re.M): return ''
     return "next: `test-impact` names the tests this edit reaches and the command that runs exactly those; `impact <target>` for a signature or field change above"
@@ -328,19 +287,16 @@ def next_test_impact(text):
     what = cmds[0] if len(cmds) == 1 else f"the {len(cmds)} commands above, each from where it is written ({cmds[0]} …)"
     return f"next: run {what} — only the tests above; a test reached through reflection, a service loader or a subprocess is not among them"
 
-NEXT = {'path': next_path, 'context': next_context, 'changed': next_changed, 'test-impact': next_test_impact}
+NEXT = {'path': next_path, 'changed': next_changed, 'test-impact': next_test_impact}
 
 
-# a verb that already has a --budget of its own keeps it, and its page size is --page-budget: `context --budget N` is
-# how many FILES to list, and taking it here turned `--budget 5` into a 5-token page of the default 12 files
-OWN_BUDGET = {'context'}
 PAGE = 1
 
 
 def install(verb):
     """Capture this process's prose output; on exit, add the verb's next step and page it."""
     argv = sys.argv
-    flag = '--page-budget' if verb in OWN_BUDGET else '--budget'
+    flag = '--budget'
     page, budget = 1, PAGE_BUDGET                     # taken out of argv in every mode, --json included:
     if '--page' in argv:                              # the verb itself does not know these flags
         i = argv.index('--page'); v = argv[i + 1]; page = 'all' if v == 'all' else int(v); del argv[i:i + 2]
