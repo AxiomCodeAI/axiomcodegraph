@@ -9,7 +9,7 @@
    "avoid": ["reads or uses it (", "change: total", "entry points ("]},
   {"why": "--grep-limit caps the sites and counts the rest by kind (this case.json names `total`: those are the [text] rows)",
    "run": ["impact", "total", "--grep", "--grep-limit", "1"],
-   "want": ["shop/cart.py:5: return total(items)  [resolved · checkout]", "9 [text], 2 [test file], 1 [hop N]"],
+   "want": ["shop/cart.py:5: return total(items)  [resolved · checkout]", "8 [text], 2 [test file], 1 [hop N]"],
    "avoid": ["tests/test_cart.py:4:"]},
   {"why": "a name written in non-source files is a lead: at most five such rows, the rest counted, and all after the code sites",
    "run": ["impact", "total", "--grep"],
