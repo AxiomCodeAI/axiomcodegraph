@@ -37,7 +37,7 @@
 #                          Parse only; writes <ir-dir>/<lang>/.
 #   engine --language L --client-ir <ir-dir>/<lang> --out <dir> [options]
 #                          Solve previously parsed IR.
-#   prepare [--language L[,…]] [--background]
+#   prepare [--language L[,…] | --language=L[,…]] [--background]
 #                          Make each language's engine binary ready (packaged, cached, or compiled
 #                          now), so the first index does not pay the compile. `npm run build` runs it
 #                          in the background; AXIOMCODE_NO_PREPARE=1 or CI skips that.
@@ -213,9 +213,18 @@ case "$cmd" in
     # and on a query that had to build a graph. `npm run build` runs this in the background (postbuild), so an install
     # or a refresh starts the compiles; an index that starts meanwhile waits on the same lock instead of compiling twice.
     langs=""; bg=false
+    prepare_usage="usage: axiomcode prepare [--language L[,…] | --language=L[,…]] [--background]"
     while [ $# -gt 0 ]; do case "$1" in
-      --language) langs="$2"; shift 2;; --background) bg=true; shift;;
-      *) die "usage: axiomcode prepare [--language L[,…]] [--background]";; esac; done
+      --language)
+        [[ -n "${2:-}" && "$2" != -* ]] || die "prepare: --language requires a value"
+        langs="$2"; shift 2;;
+      --language=*)
+        langs="${1#*=}"
+        [ -n "$langs" ] || die "prepare: --language requires a value"
+        shift;;
+      --background) bg=true; shift;;
+      -h|--help) echo "$prepare_usage"; exit 0;;
+      *) die "$prepare_usage";; esac; done
     if [ -z "$langs" ]; then
       for d in "$ROOT"/graph/*/engine; do [ -d "$d" ] && { d="${d%/engine}"; langs="$langs,${d##*/}"; }; done
       langs="${langs#,}"
