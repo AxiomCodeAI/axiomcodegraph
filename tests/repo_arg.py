@@ -45,7 +45,6 @@ try:
 
     # 1. a missing repository, every verb: refused, named, nothing built in the working directory or at the path
     for args in (['impact', 'foo', missing], ['impact', 'foo', 'bar', missing], ['impact', 'foo', './not-there'],
-                 ['context', 'how does foo work', missing], ['context', 'how does foo work', 'not-there'],
                  ['path', 'bar', 'foo', missing], ['path', 'bar', 'foo', 'not-there'],
                  ['changed', missing], ['test-impact', missing],
                  ['index', missing], ['index', 'not-there'],
@@ -60,7 +59,7 @@ try:
 
     # 2. a verb script run directly, with the dispatcher's autobuild on: still refused, nothing built
     env = dict(os.environ, AXIOMCODE_AUTOBUILD='1')
-    for verb, args in (('axiomcode-context', ['how does foo work', missing]), ('axiomcode-path', ['bar', 'foo', missing])):
+    for verb, args in (('axiomcode-path', ['bar', 'foo', missing]),):
         r = subprocess.run([sys.executable, os.path.join(SCRIPTS, verb)] + args, cwd=cwd, capture_output=True, text=True, env=env, timeout=120)
         if r.returncode == 0 or missing not in r.stderr: bad.append(f"{verb} {args}: not refused (exit {r.returncode}): {r.stderr.strip()[:200]!r}")
         no_graph(cwd, verb)
@@ -96,8 +95,7 @@ try:
     no_graph(cwd, 'index <repo> --src <absolute>')
     # an existing repository answers; targets written like files are targets, not a repository
     for args, want in ((['impact', 'foo', repo], 'bar'), (['impact', 'sub/m.py:1', repo], 'bar'),
-                       (['impact', 'foo', 'sub/m.py:1', repo], 'bar'), (['path', 'bar', 'foo', repo], 'foo'),
-                       (['context', 'how does bar reach foo', repo], 'm.py')):
+                       (['impact', 'foo', 'sub/m.py:1', repo], 'bar'), (['path', 'bar', 'foo', repo], 'foo')):
         r = ax(args, cwd)
         if r.returncode or want not in r.stdout: bad.append(f"{' '.join(args)}: exit {r.returncode}, {want!r} not in the answer: {(r.stdout + r.stderr)[-300:]!r}")
         if 'no such directory' in r.stderr: bad.append(f"{' '.join(args)}: refused an existing repository")

@@ -10,8 +10,6 @@ var() reaches (graph/bundle/web/schema.ts). Every verb script hands a web graph 
                        "@keyframes name"  "@font-face family"  "@layer name"  "@container name"  a selector as written
                        page.html#script-2 (an inline script)  [--in <page>] [--json]
   path <A> <B>         page -> sheet (link, @import), page -> page (links), var(--x) -> use -> rule -> element, …
-  context "<task>"     the web names the task's words land on, best first; the unused stylesheets, duplicated ids,
-                       template-dialect pages when the task asks for them
   tests                a web graph selects no tests: exit 3, so a repository's other graphs answer alone
 
 --json answers carry rows {at, kind, role, status, reason, rank, …} (SPEC §6.2): `at` is "file:line" or a file.
@@ -144,7 +142,7 @@ class Web:
         # an option the verb does not know is no target (the web graph adds no options of its own)
         unknown_opt = any(a.startswith('-') and len(a) > 1 for a in args)
         args = [a for a in args if not (a.startswith('-') and len(a) > 1)]
-        if args and os.path.isdir(args[-1]) and (len(args) > (2 if verb == 'path' else 1) or verb == 'context'
+        if args and os.path.isdir(args[-1]) and (len(args) > (2 if verb == 'path' else 1)
                                                  or os.path.realpath(args[-1]) == os.path.realpath(self.repo)): args = args[:-1]
         if verb in ('tests', 'test-impact'):
             print("the web graph selects no tests (HTML and CSS have none); the other graphs answer for the edit")
@@ -162,7 +160,6 @@ class Web:
             return 3
         elif verb == 'impact': doc = self.impact(args)
         elif verb == 'path': doc = self.path(args)
-        elif verb == 'context': doc = self.context(args)
         else:
             print(f"web graph: no verb {verb}", file=sys.stderr); return 2
         doc['language'] = 'web'
@@ -1088,79 +1085,6 @@ class Web:
             prose.append(f"chain ({len(chain) - 1} hop(s)):")
             for c in chain: prose.append(f"  {c['at']:<40} {c.get('how', 'start'):>18}  {c['node']}")
         return {'found': True, 'from': A, 'to': B, 'chains': chains, 'prose': prose, 'more': 0}
-
-    # ── context ──
-    def context(self, args):
-        task = ' '.join(a for a in args if not os.path.isdir(a))
-        low = task.lower()
-        rows = []; prose = [f"web: {task}"]
-        asks_orphans = re.search(r'\b(unused|orphan|unlinked|dead)\b|\bno page\b|\bnot loaded\b|\bloaded by no\b|\bnobody loads\b', low) and re.search(r'style ?sheets?|\bcss\b|\bsheets?\b', low)
-        if asks_orphans:
-            for r in self.q("SELECT s.file FROM web_unknown u JOIN web_stylesheets s ON s.uid = u.node_uid WHERE u.kind = 'orphan_sheet' ORDER BY s.file"):
-                rows.append(self.row(r['file'], 'stylesheet', 'orphan_sheet', 'unknown', 'orphan_sheet'))
-        m = re.search(r'\b(vue|alpine|angular|jinja|handlebars|mustache|erb|django|thymeleaf|liquid|nunjucks|twig|ejs|svelte|htmx)\b', low)
-        if m:
-            d = m.group(1).upper()
-            for r in self.q("""SELECT p.file, count(t.uid) n FROM web_pages p LEFT JOIN web_template_exprs t ON t.page_uid = p.uid AND upper(t.dialect) = ?
-                               WHERE upper(COALESCE(p.template_dialects, '')) LIKE ? GROUP BY p.file ORDER BY n DESC, p.file""", d, '%' + d + '%'):
-                rows.append(self.row(r['file'], 'page', 'template_pages', expressions=r['n']))
-        if re.search(r'\b(theme|colou?rs?|palette|tokens?|design tokens?)\b', low):
-            kind = 'color' if re.search(r'colou?r|palette', low) else None
-            for r in self.q("SELECT kind, value, uses, project_uses, vars FROM web_tokens WHERE (? IS NULL OR kind = ?) ORDER BY project_uses DESC, uses DESC, value LIMIT 50", kind, kind):
-                rows.append(self.row(r['value'], 'token', 'tokens', token_kind=r['kind'], value=r['value'], uses=r['uses'], project_uses=r['project_uses'], vars=r['vars']))
-        if re.search(r'\bcomponents?\b|\bsplit\b', low):
-            for r in self.q("SELECT display, level, size, occurrences, pages FROM web_components ORDER BY pages * size DESC, occurrences DESC LIMIT 30"):
-                rows.append(self.row(f"component:{r['display']}", 'component', 'components', display=r['display'], level=r['level'], size=r['size'], occurrences=r['occurrences'], pages=r['pages']))
-        if re.search(r'\b(unused|dead|unmatched)\b', low) and re.search(r'\bcss\b|selectors?|rules?|styles?', low):
-            for r in self.q("SELECT file, line, selector_text, unknown_reason FROM web_selectors WHERE usage = 'unmatched_static' ORDER BY file, line LIMIT 200"):
-                rows.append(self.row(at_of(r['file'], r['line']), 'selector', 'unmatched', 'unknown', r['unknown_reason'] or 'no_element_matches', selector=r['selector_text']))
-        if re.search(r'\bduplicate[d]? ids?\b', low):
-            for r in self.q("SELECT e.file, e.line, e.html_id FROM web_elements e JOIN (SELECT page_uid, html_id FROM web_elements WHERE html_id IS NOT NULL GROUP BY 1, 2 HAVING count(*) > 1) d ON d.page_uid = e.page_uid AND d.html_id = e.html_id ORDER BY e.file, e.line"):
-                rows.append(self.row(at_of(r['file'], r['line']), 'element', 'duplicate_id', 'ambiguous', 'duplicate_id', id=r['html_id']))
-        # the task's words: class tokens and selectors naming them, ranked by how many rules name them; the sheet holding most first
-        scores = {}
-        words = [w.lower() for w in re.findall(r'[A-Za-z][\w-]{2,}', task) if w.lower() not in STOP]
-        # a page named by a number or a file name ("the 404 page", "about.html"): matched against page files only
-        for w in re.findall(r'(?<![\w.-])([\w-]*\d[\w-]*(?:\.x?html?)?|[\w-]+\.x?html?)(?![\w-])', task):
-            for r in self.q("SELECT file, title FROM web_pages WHERE lower(file) LIKE ? ESCAPE '\\'", '%' + like_esc(w.lower()) + '%'):
-                rows.append(self.row(r['file'], 'page', 'pages', title=r['title'], score=3))
-                scores[r['file']] = scores.get(r['file'], 0) + 3
-        responsive = bool(re.search(r'\b(responsive|mobile|breakpoint|media|small screens?|tablet)\b', low))
-        hover = bool(re.search(r'\b(hover|focus|active)\b', low))
-        for w in dict.fromkeys(words):
-            for r in self.q("""SELECT s.file, s.line, s.selector_text, r.conditions, s.reason FROM web_selector_parts p JOIN web_selectors s ON s.uid = p.selector_uid
-                               JOIN web_rules r ON r.uid = s.rule_uid WHERE p.part_kind IN ('CLASS', 'ID') AND (lower(p.name) = ? OR lower(p.name) LIKE ? OR lower(p.name) LIKE ?)""",
-                            w, w + '-%', '%-' + w):
-                sc = 3 if r['selector_text'].lower().split()[-1].strip('.#').startswith(w) else 2
-                if responsive and r['conditions'] and '@media' in r['conditions']: sc += 4
-                if hover and r['reason'] and 'state:' in r['reason']: sc += 2
-                scores[r['file']] = scores.get(r['file'], 0) + sc
-                rows.append(self.row(at_of(r['file'], r['line']), 'selector', 'selectors', selector=r['selector_text'], conditions=r['conditions'], score=sc))
-            for r in self.q("SELECT DISTINCT property, file, line FROM web_declarations WHERE is_custom = 1 AND lower(property) LIKE ?", f'%{w}%'):
-                scores[r['file']] = scores.get(r['file'], 0) + 1
-                rows.append(self.row(at_of(r['file'], r['line']), 'var_def', 'defines', name=r['property'], score=1))
-            for r in self.q("SELECT file, count(*) n, min(line) line FROM web_class_tokens WHERE lower(class_name) = ? OR lower(class_name) LIKE ? GROUP BY file", w, w + '-%'):
-                scores[r['file']] = scores.get(r['file'], 0) + 0.5 * r['n']
-                rows.append(self.row(at_of(r['file'], r['line']), 'element', 'carries', count=r['n'], score=0.5 * r['n']))
-            for r in self.q("SELECT file, title FROM web_pages WHERE lower(file) LIKE ? OR lower(COALESCE(title, '')) LIKE ?", f'%{w}%', f'%{w}%'):
-                scores[r['file']] = scores.get(r['file'], 0) + 2
-                rows.append(self.row(r['file'], 'page', 'pages', title=r['title'], score=2))
-        # places, best first: a file's rows ordered by the file's total score
-        lead = [r for r in rows if r['role'] in ('orphan_sheet', 'template_pages', 'duplicate_id', 'tokens', 'components', 'unmatched')]
-        rest = sorted([r for r in rows if r not in lead], key=lambda r: (-scores.get(r['at'].rsplit(':', 1)[0] if ':' in r['at'] else r['at'], 0), -r.get('score', 0), r['at']))
-        rows = lead + rest
-        for i, r in enumerate(rows): r['rank'] = i + 1
-        if not rows: return {'found': False, 'task': task, 'refusal': "web graph: no class, id, selector, custom property, page or stylesheet matches the task's words", 'rows': [], 'more': 0}
-        files = []
-        for r in rows:
-            f = r['at'].rsplit(':', 1)[0] if re.search(r':\d+$', r['at']) else r['at']
-            if f not in files: files.append(f)
-        prose.append("web places the task lands on, best first:")
-        for f in files[:10]: prose.append(f"  {f}" + (f"  (score {scores[f]:g})" if f in scores else ''))
-        for r in rows[:self.limit]:
-            prose.append(f"    {r['at']}: {r['kind']} {r.get('selector') or r.get('name') or r.get('reason') or ''}".rstrip())
-        prose.append("(impact on any of them: what styles it, what loads it, what it reaches)")
-        return {'found': True, 'task': task, 'rows': rows, 'places': files, 'prose': prose, 'more': 0}
 
 
 def QUOTED(v):

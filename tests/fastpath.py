@@ -41,7 +41,7 @@ def shapes(fn, caller, param='cents'):
             (caller, True)]
 
 LANGS = {
-    'typescript': (os.path.join(HERE, 'cases', 'typescript', 'scope-spanning-two-roots'),
+    'typescript': (os.path.join(FP, 'typescript'),
                    shapes('formatAmount', 'subtotalLabel')[:4]),
     'python': (os.path.join(FP, 'python'), shapes('format_amount', 'Invoice.subtotal_label')),
     'java': (os.path.join(FP, 'java'), shapes('Format.formatAmount', 'Invoice.subtotalLabel')),

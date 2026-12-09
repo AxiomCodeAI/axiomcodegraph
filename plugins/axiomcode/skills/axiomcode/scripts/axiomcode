@@ -9,9 +9,6 @@
 #       how A reaches B: every hop of the call chain, with the code at each call.
 #   axiomcode tests
 #       the tests your uncommitted edits reach, and the command that runs exactly those.
-#   axiomcode context "<the task, in your own words>" [--source]
-#       how something works, as a narrative: the files and callables the task touches and, for a
-#       how-does-X-work question, the call flow step by step; --source carries each step's code.
 #   axiomcode link <file:line> <target>
 #       record where an unresolved call lands, when the code makes it certain: impact, path and tests then walk it,
 #       labelled [asserted]. Alone, lists every link and whether the graph took it; `link <file:line> -` removes one.
@@ -38,10 +35,6 @@
 #
 #   axiomcode index [<repo>] [--lang java|typescript|python|javascript|csharp|web] [--src <subdir>] [--library <root>[,<root>…]]
 #       the pipeline: parser → engine → .axiomcode/out/graph.sqlite (+ index). <repo> defaults to the current directory.
-#   axiomcode context "<the task, in your own words>" [<repo>] [--in <path>[,<path>…]]… [--budget N] [--source] [--json] [--fresh] [--no-refresh]
-#       internal (the orient hook, the suites): the files and callables a task touches, from the problem statement.
-#       Deterministic: task terms scored against the graph's vocabulary by inverse document frequency, tests demoted,
-#       the closure walked from the best seed per term and ranked by nearest hop.
 #   axiomcode path <from> <to> [<repo>] [--every | --paths N] [--all] [--limit N] [--in <path fragment>] [--json] [--why] [--fresh] [--no-refresh]
 #       the shortest chain of calls from A to B per reached target, and with --every all the routes; through what?
 #       '*' as one endpoint: path '*' X = everything that can reach X, with the entry points among them; path X '*' = everything X reaches. Endpoints exactly as written in the code: Owner.method,
@@ -73,9 +66,9 @@
 #
 # A repo in several languages is indexed in all of them, one graph each, and the query verbs ask every graph (the main
 # language's, the one with the most files, first). --lang restricts it to one language or a comma list, the first the main one;
-# --src limits the analysed tree (e.g. src); --library names dependency roots. --fresh (context, path, impact) waits for
+# --src limits the analysed tree (e.g. src); --library names dependency roots. --fresh (path, impact) waits for
 # a refresh in flight and answers from the new graph; without it an answer from a graph older than an edit marks its rows.
-# --no-refresh (every query verb: context, path, impact, changed, test-impact; MCP refresh=false) is a READ-ONLY
+# --no-refresh (every query verb: path, impact, changed, test-impact; MCP refresh=false) is a READ-ONLY
 # query: the answer comes from the graph as it is and no rebuild is started, as AXIOMCODE_NO_REFRESH=1 does for a whole
 # shell; it still says which edits the graph predates. Without it a query on a graph that is out of date (files edited
 # since, or built by another axiomcode) starts a background rebuild with the engine this axiomcode uses, and says so on
@@ -184,7 +177,7 @@ case "${ARGS[0]:-}" in -h|--help) if [ -n "$cmd" ] && [ "${#ARGS[@]}" = 1 ]; the
 # A REPOSITORY THAT IS NOT THERE IS AN ERROR, NOT THE WORKING DIRECTORY. A repository argument naming no directory was
 # taken for a target (impact) or passed over, the working directory answered instead, and on one with no graph a full
 # build of it started: a parent of many projects, for minutes. The repository sits at a fixed place for most verbs
-# (index: the first argument; context: after the task; path: after the two endpoints), so anything there that
+# (index: the first argument; path: after the two endpoints), so anything there that
 # is not a directory is refused. impact takes several targets and changed/test-impact take files, so there only an
 # argument WRITTEN as a directory is taken for one: absolute, ./ ../ ~, a trailing slash, or a path whose last part has
 # no extension, and no :line. `src/a.py`, `a.py:12` and `Owner.m` are still targets and files. The hooks call the verb
@@ -202,7 +195,6 @@ LASTPOS=""; [ "${#POS[@]}" -gt 0 ] && LASTPOS="${POS[${#POS[@]}-1]}"
 case "$cmd" in
   index|build) if [ "${#POS[@]}" -gt 0 ] && [ ! -d "${POS[0]}" ]; then gone "${POS[0]}"; fi ;;
   graph) case "${POS[0]:-}" in ""|build|export|draw) ;; *) [ -d "${POS[0]}" ] || gone "${POS[0]}" ;; esac ;;
-  context) if [ "${#POS[@]}" -gt 1 ] && [ ! -d "${POS[1]}" ]; then gone "${POS[1]}"; fi ;;
   path) if [ "${#POS[@]}" -gt 2 ] && [ ! -d "${POS[2]}" ]; then gone "${POS[2]}"; fi ;;
   impact) if [ "${#POS[@]}" -gt 1 ] && [ ! -e "$LASTPOS" ] && dirlike "$LASTPOS"; then gone "$LASTPOS"; fi ;;
   changed|test-impact|tests) if [ "${#POS[@]}" -gt 0 ] && [ ! -e "${POS[0]}" ] && dirlike "${POS[0]}"; then gone "${POS[0]}"; fi ;;
@@ -216,7 +208,7 @@ done
 # grep prints them (ax_grep.py, which also orders the front door's places). The verb answers with --json and the
 # sites are printed from that document, so the two shapes are one answer.
 G=()
-case "$cmd" in context|path|impact|test-impact|tests) [ -n "${GREP:-}" ] && G=(python3 "$H/ax_grep.py" "$cmd" "$FR" --limit "${GREP_LIMIT:-30}" --) ;; esac
+case "$cmd" in path|impact|test-impact|tests) [ -n "${GREP:-}" ] && G=(python3 "$H/ax_grep.py" "$cmd" "$FR" --limit "${GREP_LIMIT:-30}" --) ;; esac
 # THE SMALL SURFACE: impact, path and tests, asked with no flags at the front door (the installed `axiomcode` and
 # the MCP server set AXIOMCODE_FRONT), answer as numbered places, each with the code of the function it sits in
 # (ax_blocks.py), so a place needs no read to be understood. impact <name> is impact with its tests,
@@ -258,13 +250,13 @@ Q=""; [ -d "$FR/.axiomcode/lang" ] && [ -z "${AXIOMCODE_GRAPH:-}" ] && Q="$H/ax_
 # (-L too: a pointer whose target is gone is a graph to repair — the refresher does it — not a repository without one)
 if [ -f "$FR/.axiomcode/out/graph.sqlite" ] || [ -L "$FR/.axiomcode/out/graph.sqlite" ]; then
   case "$cmd" in
-    context|path|impact) exec python3 "$H/ax_fresh.py" query "$FR" "$cmd" -- ${G[@]+"${G[@]}"} python3 ${Q:+"$Q" "$FR"} "$H/axiomcode-$cmd" ${ARGS[@]+"${ARGS[@]}"} ;;
+    path|impact) exec python3 "$H/ax_fresh.py" query "$FR" "$cmd" -- ${G[@]+"${G[@]}"} python3 ${Q:+"$Q" "$FR"} "$H/axiomcode-$cmd" ${ARGS[@]+"${ARGS[@]}"} ;;
     changed|test-impact|tests) python3 "$H/ax_fresh.py" baseline "$FR" "${AXIOMCODE_BASELINE_WAIT:-30}" || true ;;
   esac
 fi
 case "$cmd" in
   index|build) exec bash "$H/axiomcode-build" ${ARGS[@]+"${ARGS[@]}"} ;;
-  context) exec ${G[@]+"${G[@]}"} python3 ${Q:+"$Q" "$FR"} "$H/axiomcode-context" ${ARGS[@]+"${ARGS[@]}"} ;;
+  context) echo "axiomcode: context was removed in 0.2.5. Ask impact <name> for who calls it and what a change reaches, or path <A> <B> for how one reaches another." >&2; exit 2 ;;
   path)   exec ${G[@]+"${G[@]}"} python3 ${Q:+"$Q" "$FR"} "$H/axiomcode-path" ${ARGS[@]+"${ARGS[@]}"} ;;
   impact) exec ${G[@]+"${G[@]}"} python3 ${Q:+"$Q" "$FR"} "$H/axiomcode-impact" ${ARGS[@]+"${ARGS[@]}"} ;;
   changed) exec python3 ${Q:+"$Q" "$FR"} "$H/axiomcode-changed" ${ARGS[@]+"${ARGS[@]}"} ;;

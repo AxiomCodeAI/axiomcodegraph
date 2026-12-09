@@ -83,12 +83,6 @@ about.html
 contact.html
 index.html
 shop.html
-@@@ file: Q20.tsv
-# reviewed: yes 2026-10-10 iter 1b — answer checked by hand against the site source; Q1 re-read as the exact non-important set (filter header added to all)
-# Q20: stylesheets no page loads
-# grade=TOP-k section=web role=- fields=at filter=-
-# ask: context "stylesheets no page loads"
-css/old.css
 @@@ file: Q21.tsv
 # reviewed: yes 2026-10-10 iter 1b — answer checked by hand against the site source; Q1 re-read as the exact non-important set (filter header added to all)
 # Q21: duplicated id on P
@@ -134,12 +128,6 @@ img/bg.png
 # grade=SET section=web role=styled_by fields=at filter=important
 # ask: impact index.html:24
 css/app.css:8
-@@@ file: Q29.tsv
-# reviewed: yes 2026-10-10 iter 1b — answer checked by hand against the site source; Q1 re-read as the exact non-important set (filter header added to all)
-# Q29: where is the card styled
-# grade=TOP-k section=web role=- fields=at filter=-
-# ask: context "where is the card styled"
-css/app.css
 @@@ file: Q3.tsv
 # reviewed: yes 2026-10-10 iter 1b — answer checked by hand against the site source; Q1 re-read as the exact non-important set (filter header added to all)
 # Q3: sheets P loads, in order
@@ -186,12 +174,6 @@ edge	shop.html	css/app.css
 partials/row.html:1	css/app.css:8	match
 partials/row.html:1	css/app.css:9	conditional
 partials/row.html:1	index.html:10	match
-@@@ file: Q37.tsv
-# reviewed: yes 2026-10-10 iter 1b — answer checked by hand against the site source; Q1 re-read as the exact non-important set (filter header added to all)
-# Q37: what is the task about: make the card title responsive
-# grade=TOP-k section=web role=- fields=at filter=-
-# ask: context "make the card title responsive"
-css/app.css
 @@@ file: Q38o.tsv
 # reviewed: yes 2026-10-10 iter2 Q38-Q48 — answers checked by hand against the site (shop.html added; Q2, Q4, Q17, Q35 gain its rows)
 # Q38o: occurrences of a component candidate
@@ -248,15 +230,6 @@ index.html:24	importance
 # grade=SET section=web role=uses fields=at filter=-
 # ask: impact "#0055ff"
 css/base.css:1
-@@@ file: Q41t.tsv
-# reviewed: yes 2026-10-10 iter2 Q38-Q48 — answers checked by hand against the site (shop.html added; Q2, Q4, Q17, Q35 gain its rows)
-# Q41t: theme colours, most used first
-# grade=TOP-k section=web role=- fields=at filter=-
-# ask: context "theme colours"
-\#0055ff
-\#222222
-gray
-red
 @@@ file: Q42.tsv
 # reviewed: yes 2026-10-10 iter2 Q38-Q48 — answers checked by hand against the site (shop.html added; Q2, Q4, Q17, Q35 gain its rows)
 # Q42: elements on P that change at a breakpoint

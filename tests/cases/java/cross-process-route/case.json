@@ -15,8 +15,5 @@
    "want": ["body       ItemController.replace", "[remote] ItemClient.update"]},
   {"why": "test-impact crosses the route: the test that drives the client is selected on the remote rung",
    "run": ["test-impact", "{repo}", "--old", "{repo}/old.java", "--new", "{repo}/new.java", "--file", "src/app/ItemController.java", "--why"],
-   "want": ["ItemClientTest", "[remote]"]},
-  {"why": "context lists the other end of a route as its own tier, never as a call hop",
-   "run": ["context", "what handles replacing an item"],
-   "want": ["across a process boundary", "[remote] http"]}
+   "want": ["ItemClientTest", "[remote]"]}
  ]}

@@ -87,10 +87,10 @@ with tempfile.TemporaryDirectory() as tmp:
           f'rc={r.returncode} err={r.stderr[-300:]}')
 
     # the skill's own fallback, run from a shell with no node in between and no python3 anywhere on PATH
-    r = subprocess.run(['bash', FRONT, 'help', 'context'], env=dict(placeholder, PATH=bare),
+    r = subprocess.run(['bash', FRONT, 'help', 'impact'], env=dict(placeholder, PATH=bare),
                        capture_output=True, text=True, timeout=60)
     check('scripts/axiomcode run directly finds `python` when there is no python3',
-          r.returncode == 0 and 'context' in r.stdout and 'import sys' in calls(),
+          r.returncode == 0 and 'impact' in r.stdout and 'import sys' in calls(),
           f'rc={r.returncode} err={r.stderr[-300:]}')
 
 print()

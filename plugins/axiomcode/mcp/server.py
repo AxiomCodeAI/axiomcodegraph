@@ -285,7 +285,7 @@ def plain(text):
 def fill_notice(args):
     """once per build, on the first query answer after it: the unresolved sites that may land in the project, and the
     tools that settle them (ax_fill.notice). Every host reads a tool answer; not every host runs hooks. '' otherwise"""
-    if not args or args[0] not in ('impact', 'path', 'context', 'tests'): return ''
+    if not args or args[0] not in ('impact', 'path', 'tests'): return ''
     repo = repository(args)
     if not os.path.isfile(os.path.join(repo, '.axiomcode', 'out', 'graph.sqlite')): return ''
     # the common case, a build already told about, is a few stats and a small read here: no process is started for it.
@@ -320,16 +320,8 @@ def answer(args):
 
 
 # THE SMALL SURFACE. Search is grep's job; the graph answers what grep cannot. Three questions, each answered as
-# numbered places with the code of the function each sits in, so a place is understood without opening its file,
-# plus context, the one narrative verb: a task in words answered as the verb's own flow. No options beyond
-# context's source: the repository is the one the session works in.
-@srv.tool()
-def context(task: str, source: bool = False) -> str:
-    """How something works, from a task in words: the files and callables the task touches, and for a "how does X
-    work" question the call FLOW — every step in the order the calls are written, with ⚠ where the graph lost a
-    call. source=True asks for the flow with each step's code, so it is read without opening files."""
-    return answer(['context', task] + (['--source'] if source else []) + [os.getcwd()])
-
+# numbered places with the code of the function each sits in, so a place is understood without opening its file.
+# No options: the repository is the one the session works in.
 @srv.tool()
 def impact(name: str = '') -> str:
     """What a change reaches. With a name (as written in the code: Owner.method, function, Type, or file.py:123): who

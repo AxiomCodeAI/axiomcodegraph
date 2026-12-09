@@ -17,11 +17,9 @@ that never spell the name:
                         impact, path and tests then walk it, labelled [asserted]
     unresolved()        every open call site that may land in the project; after a build, settle them in a
                         subagent with /axiomcode:fill
-    context(task)       how something works, as a narrative: the call flow step by step;
-                        context(task, source=True) carries each step's code
 
 Without the tools, the same from the shell: `axiomcode impact <name>`,
-`axiomcode path <A> <B>`, `axiomcode tests`, `axiomcode context "<task>" --source`.
+`axiomcode path <A> <B>`, `axiomcode tests`.
 
 Every answer is a numbered list of places, each with the code of the function it sits in and the line that
 matters marked `→`: answer from that code, and open a file only where a body was cut. A `resolved` place has

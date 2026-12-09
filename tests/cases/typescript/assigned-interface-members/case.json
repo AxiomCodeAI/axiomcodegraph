@@ -19,12 +19,6 @@
    "run": ["impact", "src/schema.ts:15"],
    "want": ["[one of a set] parse   src/schema.ts:24", "[one of a set] parseTyped   src/schema.ts:27", "Internals.run   src/schema.ts:7"],
    "avoid": ["the change is local"]
-  },
-  {
-   "why": "explaining the entry point, the flow goes on through the member into what it holds instead of stopping at a signature with no body",
-   "run": ["context", "how does parse work", "--from", "parse"],
-   "want": ["→ Internals.run", "held by the step above", "src/schema.ts:15", "src/schema.ts:19"],
-   "avoid": ["⚠ unresolved here: run()"]
   }
  ]
 }

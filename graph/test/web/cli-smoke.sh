@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # axiom-code-graph — web layer, end to end through the plugin CLI (violation V1-01: the web build succeeded while
 # `index` crashed on a renamed column, so every query verb answered "no graph"). Builds a three-file site with the
-# real `axiomcode index --lang web`, then asks impact (class, page, custom property), context and path, and checks
+# real `axiomcode index --lang web`, then asks impact (class, page, custom property) and path, and checks
 # each answer names what the site holds. Exit 0 = every check passed (prints the count), 1 = a check failed.
 set -u
 ROOT="${AXIOM_ROOT:-$(cd "$(dirname "$0")/../../.." && pwd)}"
@@ -52,7 +52,6 @@ check impact-tailwind 'elements carrying .dark:bg-gray-900: 1' "$AX" impact .dar
 check impact-tailwind-escaped 'elements carrying .dark:bg-gray-900: 1' "$AX" impact '.dark\:bg-gray-900'
 check impact-tailwind-slash 'elements carrying .w-1/2: 1' "$AX" impact .w-1/2
 check impact-handler 'onclick' "$AX" impact index.html
-check context 'menu' "$AX" context "menu colour"
 check path 'about.html' "$AX" path index.html sub/about.html
 check impact-before-link 'elements it styles: 0' "$AX" impact '.slot > .card' --in host.html
 check link-include '[asserted]' "$AX" link parts/card.html:1 host.html:4
@@ -122,7 +121,7 @@ if (cd "$T/srcrepo" && "$AX" index "$T/srcrepo" --lang web --src site >"$T/index
 else fail=$((fail+1)); echo "FAIL index (--src site)"; tail -5 "$T/index4.log"; fi
 # EDITS: `impact` with no name answers for edited pages and stylesheets (the rule or element each hunk is in), alone and
 # with --json; `changed` and `tests` name them as the web graph's, not as files outside every language, and `tests` answers
-# in text. And `path` to a class no element carries reaches the selector naming it; `context` finds a page by its number
+# in text. And `path` to a class no element carries reaches the selector naming it
 mkdir -p "$T/edits"
 printf '<!doctype html>\n<html><head><link rel="stylesheet" href="s.css"></head>\n<body>\n<p>hello</p>\n</body></html>\n' > "$T/edits/index.html"
 printf '<!doctype html>\n<html><head><title>Not found</title></head><body><p>gone</p></body></html>\n' > "$T/edits/404.html"
@@ -131,7 +130,6 @@ if (cd "$T/edits" && git init -q && git add -A && git -c user.email=t@t -c user.
   T0="$T"; T="$T0/edits-run"; mkdir -p "$T"; ln -s "$T0/edits" "$T/site"
   check E-no-edits 'your edits: none' "$AX" impact --no-refresh
   check E-path-selector-only 'selector  .hidden' "$AX" path index.html .hidden
-  check E-context-404 '404.html' "$AX" context "what styles the 404 page"
   printf '.a{color:red}\n.hidden{\n  opacity:0;\n  display:none\n}\n' > "$T0/edits/s.css"
   sed -i.bak 's|<p>hello</p>|<p class="hidden">hello</p>|' "$T0/edits/index.html" && rm -f "$T0/edits/index.html.bak"
   check E-impact-edits 's.css: rule at line 2' "$AX" impact --no-refresh

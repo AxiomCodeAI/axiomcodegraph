@@ -24,7 +24,6 @@ Q16	pages linking to P	SET	web	linked_from	at	impact about.html	linked_from abou
 Q17	how index.html reaches P by links	CHAIN	web	links_to	at	path index.html contact.html	chain_links index.html|contact.html
 Q18	inline styles on P and their properties	SET	web	inline_style	at,property	impact index.html	inline_style index.html
 Q19	unresolved script/link on P and why	SET	web	unknown	at,reason	impact index.html	unresolved index.html
-Q20	stylesheets no page loads	TOP-k	web	-	at	context "stylesheets no page loads"	orphans
 Q21	duplicated id on P	SET	web	carries	at	impact "#dup" --in index.html	id_carriers index.html|dup
 Q22	what points at #x on P	SET	web	referenced_by	at	impact "#email" --in index.html	id_referrers index.html|email
 Q23	rules styling E only under a media query	SET	web	styled_by	at,conditions	impact index.html:24	styled_by_conditions index.html:24
@@ -32,20 +31,17 @@ Q24	rules styling E only on hover/focus	SET	web	styled_by	at	impact index.html:2
 Q25	Alpine/Vue event directives on P and their events	SET	web	template_expr	at,event	impact index.html	handlers index.html|TEMPLATE_EVENT
 Q26	files S references via url()	SET	web	uses_resource	at	impact css/app.css	css_resources css/app.css
 Q28	!important rules reaching E	SET	web	styled_by	at	impact index.html:24	styled_by_important index.html:24
-Q29	where is the card styled	TOP-k	web	-	at	context "where is the card styled"	sheet_most_rules card
 Q30	inert elements on P	SET	web	inert	at	impact index.html	inert index.html
 Q32	form on P: action and named inputs	SET	web	form	at,action,names	impact index.html	forms index.html
 Q33	preload/icon/manifest resources of P	SET	web	uses_resource	at	impact index.html	link_resources index.html
 Q35	how P reaches S (link / @import chain)	CHAIN	web	loads	at	path contact.html css/base.css	chain_loads contact.html|css/base.css
 Q36	selector matches if fragment F were included in P	LINK	web	styled	at,rule_at,status	link partials/row.html:1 index.html:22 ;; impact ".card .title" --in index.html ;; link partials/row.html:1 -	asserted_styles partials/row.html@index.html:22|index.html|.card .title
-Q37	what is the task about: make the card title responsive	TOP-k	web	-	at	context "make the card title responsive"	media_sheet card
 Q38o	occurrences of a component candidate	SET	web	occurrences	at	impact component:div.card.product	component_occurrences div.card.product
 Q38s	varying slots of a component candidate	SET	web	slots	path,kind,attr	impact component:div.card.product	component_slots div.card.product
 Q39	components page P is built from	SET	web	components	display	impact shop.html	page_components shop.html
 Q40c	winning value per property on E	SET	web	computed	property,at	impact index.html:24 --why	computed_winners index.html:24
 Q40l	losing declarations on E and why	SET	web	cascade	at,lost_reason	impact index.html:24 --why	cascade_losers index.html:24
 Q41	where a colour token is used	SET	web	uses	at	impact "#0055ff"	token_uses #0055ff
-Q41t	theme colours, most used first	TOP-k	web	-	at	context "theme colours"	top_tokens color
 Q42	elements on P that change at a breakpoint	SET	web	elements	at	impact "@media (max-width: 600px)" --in index.html	media_elements index.html|(max-width: 600px)
 Q43	form controls on P with no label	SET	web	forms	at	impact shop.html	unlabelled shop.html
 Q44	landmark/heading outline of P	ORDER	web	outline	at	impact shop.html	outline_order shop.html

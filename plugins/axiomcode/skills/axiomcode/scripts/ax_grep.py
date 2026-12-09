@@ -11,8 +11,6 @@ agent has to wade through. So the verb is run with --json, the same answer as a 
   impact        must-change-with-it, then direct dependents surest first, then what reaches them by hop, then the tests;
                 an `alongside` row (no call, no reference) and a text mention written as prose are counted, never listed
   path          every hop of each chain at the line the call is written on; `path '*' X` the declarations that reach X
-  context       the call flow's steps (or, with no flow, the entry points and the declarations named per file), then the
-                text files that name them; in a repository in several languages, the graphs where the task's words land
   test-impact   the tests, nearest first, and the command that runs them
 
 The tag is the graph's knowledge, in its own words: [resolved] · [one of a set] · [registered] · [by name] · [text] ·
@@ -206,45 +204,6 @@ def path(d, code):
     return rows, {}, foot
 
 
-# ── context ──────────────────────────────────────────────────────────────────────────────────────────────────────────
-def context(d, code):
-    rows = []
-    listed = set()
-    # first: where a name the task writes is called though nothing declares it — the code to write is used there
-    for u in d.get('called_undeclared', []):
-        rows.append(('called', site(code, u['at'], f"calls {u['name']}, declared nowhere" + (f" · in {u['in']}" if u.get('in') else '')))); listed.add(u['at'])
-    for s in d.get('flow', []):
-        if s.get('repeat_of'): continue
-        c = s.get('certainty') or 'entry'
-        tag = f"step {s['step']} · {'entry' if c == 'entry' else TAG.get(c, c)}"
-        if s.get('called_at_line'): tag += f" · called at L{s['called_at_line']}"
-        if s.get('unresolved'): tag += ' · ⚠ ' + ', '.join(s['unresolved'][:2])
-        rows.append(('flow', ev(site(code, s['at'], tag + stale(s), s['name']), s))); listed.add(s['at'])
-    if not d.get('flow'):
-        for e in d.get('entry_points', []):
-            if e['at'] in listed: continue
-            rows.append(('entry', site(code, e['at'], f"entry · {e.get('why', '')}".rstrip(' ·') + stale(e), e['name']))); listed.add(e['at'])
-    for f in d.get('files', []):
-        for nm, at in zip(f.get('declarations', []), f.get('declared_at') or []):
-            if not at or at in listed: continue
-            rows.append(('file', site(code, at, f"{f['how']} · {f.get('task_terms_matched', 0)} task term(s){stale(f)}", nm))); listed.add(at)
-    tb = d.get('text_bindings', [])
-    for t in tb[:TEXT_ROWS]:
-        rows.append(('text', site(code, f"{t['file']}:{t['line']}", 'text · names ' + (t.get('name') or ', '.join(t.get('terms', []))) + stale(t))))
-    foot = ev_foot(d)
-    if d.get('not_indexed'): foot.append('not indexed: ' + ', '.join(map(str, d['not_indexed'][:3])))
-    foot.append("bound: follows call edges and names; a constant, config key, string or reflection does not appear")
-    return rows, ({'[text]': len(tb) - TEXT_ROWS} if len(tb) > TEXT_ROWS else {}), foot
-
-
-def landing(d):
-    """how much of the task a language's graph answers for: the most task words one of its files or entry points matches"""
-    best = max([f.get('task_terms_matched', 0) for f in d.get('files', [])] + [0])
-    for e in d.get('entry_points', []):
-        best = max(best, len(re.findall(r"'[^']+'", e.get('why', ''))))
-    return best
-
-
 # ── test-impact ──────────────────────────────────────────────────────────────────────────────────────────────────────
 def test_impact(d, code):
     rows = []
@@ -307,22 +266,13 @@ def verified(v, hops=None):
 # how the rows left out past --grep-limit are counted, by the kind each verb gave them
 KIND_WORD = {'contract': 'must change', 'reached': 'hop N', 'module': 'module scope', 'stub': 'stubs it', 'flow': 'step', 'file': 'declaration',
              'test': 'test file'}
-VERBS = {'impact': impact, 'path': path, 'context': context, 'test-impact': test_impact, 'tests': test_impact}
+VERBS = {'impact': impact, 'path': path, 'test-impact': test_impact, 'tests': test_impact}
 
 
 def render(verb, doc, repo, cap=CAP):
     """the lines of the grep-shaped answer for a verb's --json document (and every other language's in it)"""
     code = Code(repo)
     docs = [(doc.get('language') or '', doc)] + list((doc.get('other_languages') or {}).items())
-    left_out = []
-    if verb == 'context' and len(docs) > 1:
-        # a task is about one language's code far more often than about all of them: the graphs its words land in
-        # best come first, and one where half as many words land or fewer is named, not listed
-        docs.sort(key=lambda ld: -landing(ld[1]))
-        best = landing(docs[0][1])
-        if best > 0:
-            left_out = [l for l, x in docs if 2 * landing(x) <= best]
-            docs = [(l, x) for l, x in docs if 2 * landing(x) > best]
     rows, rest, foot = [], {}, []
     for lang, d in docs:
         if not isinstance(d, dict): continue
@@ -341,7 +291,6 @@ def render(verb, doc, repo, cap=CAP):
                "--grep-limit N lists more, the verb without --grep gives the whole answer")
         out.append(f"… +{sum(rest.values())} more not listed: " + ', '.join(f"{n} {k}" for k, n in rest.items()) + f" — {how}")
     if not rows: return None
-    if left_out: out.append(f"also answered in the {', '.join(left_out)} graph(s), where fewer of the task's words land; --lang <language> asks one")
     return head(verb, doc) + out + foot
 
 

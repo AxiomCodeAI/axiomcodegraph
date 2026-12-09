@@ -31,7 +31,7 @@
 # case's site; tools/query_oracle.py derives each answer from the oracle's rows into expected/queries/<case>.answers
 # (one <qid>.tsv per question, packed like a case)
 # (reviewed by hand); the engine run indexes a copy of the site and asks each question through bin/axiomcode
-# <context|impact|path|link> ... --json, graded by tools/grade_query.py (SET, SET>=, ORDER, CHAIN, TOP-k, LINK).
+# <impact|path|link> ... --json, graded by tools/grade_query.py (SET, SET>=, ORDER, CHAIN, TOP-k, LINK).
 # A LINK question (SPEC 11.2, Q36) asks `link F:1 H:<line> ;; <query> ;; link F:1 -`: its expectation comes from an
 # oracle run with that include asserted (--assert-include), and only rows labelled asserted are graded.
 #
