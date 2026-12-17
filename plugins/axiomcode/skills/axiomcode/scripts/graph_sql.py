@@ -2468,6 +2468,19 @@ def _constructs_other(q, t, n, by_tid, rel):
     return {k for k, ts in built.items() if t not in ts}
 
 
+def attribute_classes(q):
+    """the classes an attribute application can name by its short form: C# writes `RouteAttribute` as `[Route]` (#1127)"""
+    return {n for (n,) in q("SELECT DISTINCT name FROM symbols WHERE kind = 'class' AND name LIKE '%Attribute'")}
+
+
+def typeref_name(name, ctx, attrs):
+    """the type a type_refs row names. `[Route]` is RouteAttribute when the project declares that class, as the C#
+    compiler resolves it; otherwise the name as written. Every other context is the name as written."""
+    if ctx == 'ATTRIBUTE_TYPE' and name and not name.endswith('Attribute') and name + 'Attribute' in attrs:
+        return name + 'Attribute'
+    return name
+
+
 def typeref_holder(at, spans, modules):
     """`typeref(c, …)`'s c for a type reference at (f, l): the innermost callable, except that a reference on a type
     alias's own lines, where the only callable spanning it is the module, belongs to the alias. An alias declared
@@ -2575,7 +2588,11 @@ def direct_for_type(q, tids, at, inside, textuse, importuse, rel, code=None):
     aspans, anames = type_aliases(q)
     holder = typeref_holder(at, aspans, {i for (i,) in q("SELECT id FROM symbols WHERE kind = 'module'")}
                             if aspans else set())
-    def trefs(n): return q("SELECT name, file, line, context FROM type_refs WHERE line > 0 AND name = ?", n)
+    attrs = attribute_classes(q)
+    def trefs(n):
+        short = n[:-len('Attribute')] if n.endswith('Attribute') else n
+        return [r for r in q("SELECT name, file, line, context FROM type_refs WHERE line > 0 AND name IN (?, ?)", n, short)
+                if typeref_name(r[0], r[3], attrs) == n]
     over, todo = set(), []                                  # alias_over(q, a), and the aliases still to expand
     sig_resolved = set()                                    # callables whose signature type_use resolves to it (273b)
     sig_at_line = set()                                     # (c, ctx) rule 273 names with a line: 273b adds no second row

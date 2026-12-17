@@ -1,0 +1,16 @@
+{"lang": "csharp",
+ "checks": [
+  {"why": "an attribute applied by its short name, [Route], names RouteAttribute: the compiler adds the suffix, so every application is a user of the class (#1127)",
+   "run": ["impact", "RouteAttribute", "--kind", "type"],
+   "want": ["Api.X", "Api.Y", "names it (ATTRIBUTE_TYPE)"]},
+  {"why": "the full name written out, [RouteAttribute], names it as before",
+   "run": ["impact", "RouteAttribute", "--kind", "type"],
+   "want": ["Api.Z"]},
+  {"why": "an attribute on the class itself is held by the class; one in a list with another is held by its method",
+   "run": ["impact", "MarkerAttribute", "--kind", "type"],
+   "want": ["[by name] Api ", "[by name] Api.Y"],
+   "avoid": ["[by name] Api.X", "[by name] Api.Z"]},
+  {"why": "control: a plain class that shares the short name is not what [Route] names, so it keeps only its own users",
+   "run": ["impact", "Route", "--kind", "type"],
+   "want": ["Router.Make", "Router.Use"],
+   "avoid": ["[by name] Api.X", "[by name] Api.Y", "ATTRIBUTE_TYPE"]}]}
