@@ -24,7 +24,8 @@
 #      nightly, and until a first real release exists: npm makes a package's first
 #      publish its `latest`, whatever dist-tag it was published under.
 #   5. A failure opens an issue (or comments on the open one) naming what broke; the
-#      next green night closes it.
+#      next green night closes it. A first attempt where a job got no hosted runner is
+#      not reported: nightly-retry.yml re-runs its failed jobs once, and that reports.
 #
 # Runs every night, new commits or not: the status is daily, and a dependency release
 # can break a fresh install with nothing committed. Run it by hand from Actions any
@@ -171,10 +172,14 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       issues: write
+      actions: read
+      checks: read
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: .github/actions
+          sparse-checkout: |
+            .github/actions
+            .github/scripts
 
       - name: the bot this job writes as
         id: bot
@@ -185,6 +190,7 @@ jobs:
 
       - env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
+          RUNS_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           CI_RESULT: ${{ needs.ci.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
@@ -200,6 +206,13 @@ jobs:
               gh issue close "$existing" --comment "Green again at ${GITHUB_SHA::8}: $run_url"
             fi
             exit 0
+          fi
+          # No runner was free for a job (hosted capacity, not this repository): on the first
+          # attempt nightly-retry.yml re-runs the failed jobs, and that attempt reports.
+          if [ "$GITHUB_RUN_ATTEMPT" = 1 ] &&
+             GH_TOKEN="$RUNS_TOKEN" .github/scripts/runner-not-acquired.sh "$GITHUB_RUN_ID"; then
+            echo "::warning::a job got no runner; nightly-retry.yml re-runs the failed jobs, and that attempt reports"
+            exit 1
           fi
           {
             echo "Nightly build of \`${GITHUB_REF_NAME}\` at ${GITHUB_SHA::8} failed."
