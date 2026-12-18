@@ -1,0 +1,42 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Re-run a nightly's failed jobs once when the failure was GitHub's, not the code's: a job
+# GitHub never gave a hosted runner (macOS arm64 runs short of capacity), cancelled with
+# "not acquired by Runner". nightly.yml's report job stays quiet on such a first attempt;
+# the re-run attempt reports, opening or closing the issue as usual.
+#
+# Only the first attempt is retried, and only for that cause, so a real failure is reported
+# on its first night and a second capacity miss is reported too.
+# ─────────────────────────────────────────────────────────────────────────────
+name: nightly-retry
+
+on:
+  workflow_run:
+    workflows: [nightly]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: re-run the failed jobs if a job got no runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          if .github/scripts/runner-not-acquired.sh "$RUN_ID"; then
+            gh run rerun "$RUN_ID" --failed
+          else
+            echo "the nightly failed in the code, not for want of a runner: nothing to retry"
+          fi

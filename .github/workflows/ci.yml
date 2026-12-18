@@ -377,21 +377,33 @@ jobs:
         if: matrix.lang == 'csharp'
         run: dotnet build -c Release graph/test/csharp/ground-truth/AxiomCsOracle
 
-      # `--library auto` decompiles a dependency that ships no sources jar; the Java query case for it needs Vineflower
-      # The plugin is named by its coordinates, not by the `dependency:` prefix: the prefix is
-      # looked up in Maven Central's plugin-group metadata, and when that read fails Maven says
-      # "No plugin found for prefix 'dependency'" though nothing is wrong with the build.
-      # A failed download is tried twice more before the job gives up.
-      - name: fetch the decompiler `--library auto` uses for Java class jars
+      # `--library auto` decompiles a dependency that ships no sources jar; the Java query case for it needs Vineflower,
+      # found where Maven would put it (~/.m2/repository/org/vineflower/...).
+      #
+      # Maven Central answers bursts from shared runner addresses with HTTP 429. Resolving the
+      # dependency plugin through mvn costs dozens of requests before the jar itself, and a retry
+      # a few seconds later lands inside the same limit. So the jar is one plain download, pinned
+      # by the checksum Central publishes for it, kept in a cache keyed by its version (like the
+      # Soufflé package: a pinned input, restored under fresh=true too), and curl waits out a 429
+      # for as long as the server's Retry-After asks.
+      - name: cache the decompiler `--library auto` uses for Java class jars
+        id: vineflower
         if: matrix.lang == 'java'
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/vineflower/vineflower/1.10.1
+          key: vineflower-1.10.1
+
+      - name: fetch the decompiler `--library auto` uses for Java class jars
+        if: matrix.lang == 'java' && steps.vineflower.outputs.cache-hit != 'true'
         run: |
-          for attempt in 1 2 3; do
-            mvn -q org.apache.maven.plugins:maven-dependency-plugin:3.11.0:get \
-              -Dartifact=org.vineflower:vineflower:1.10.1 && exit 0
-            echo "::warning::fetching Vineflower failed (attempt $attempt of 3)"
-            [ "$attempt" -lt 3 ] && sleep $((attempt * 15))
-          done
-          exit 1
+          set -euo pipefail
+          dir="$HOME/.m2/repository/org/vineflower/vineflower/1.10.1"
+          mkdir -p "$dir"
+          curl -fsSL --retry 8 --retry-all-errors --retry-max-time 900 \
+            -o "$dir/vineflower-1.10.1.jar" \
+            https://repo.maven.apache.org/maven2/org/vineflower/vineflower/1.10.1/vineflower-1.10.1.jar
+          echo "4f48c5947b21f9ebc743e7c80215ee839d3dc668  $dir/vineflower-1.10.1.jar" | sha1sum -c -
 
       # `--library auto` compiles a NuGet package by decompiling it; the query case for it needs the decompiler
       - name: install the decompiler `--library auto` uses for NuGet packages
